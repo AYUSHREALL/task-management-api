@@ -11,6 +11,18 @@ A Java 21 / Spring Boot REST API for managing a task workflow. It includes datab
 - JUnit, Mockito, and MockMvc
 - Maven Wrapper and GitHub Actions
 
+## Assignment coverage
+
+| Requirement | Implementation | Verification |
+| --- | --- | --- |
+| Create with a required title | POST `/api/tasks`, Bean Validation | Creation, blank-title, type, and length-boundary tests |
+| List tasks | GET `/api/tasks` | Empty list, filters, and pagination tests |
+| Update status | PATCH `/api/tasks/{id}/status` | Valid/invalid status, transition, and version tests |
+| Delete by ID | DELETE `/api/tasks/{id}` | Deletion and subsequent 404 tests |
+| Validation and status codes | Central advice, strict JSON types, Problem Details | 400/404/405/409/415 checks and 201/204 success checks |
+| Edge cases and tests | Unit and HTTP/database tests | Database race and file-restart checks included |
+| Reproducible defect reporting | [Defect report](docs/defect-report.md) | Baseline inputs, observed results, fixes, and regression names |
+
 ## Run locally
 
 Install a JDK 21 or newer and set `JAVA_HOME`. Maven is downloaded by the wrapper on the first run.
@@ -83,6 +95,8 @@ Invoke-RestMethod -Method Delete -Uri "http://localhost:8080/api/tasks/$($task.i
 
 Create requests require a nonblank title of at most 200 characters. Descriptions are optional and limited to 2,000 characters. Input lengths are checked before trimming. Duplicate titles are allowed. Every task starts as `TODO`.
 
+JSON types are strict: text fields must be strings, status must be an enum name, and version must be an integer. Numbers/booleans are not converted to text; fractional or quoted versions and numeric enum ordinals are rejected.
+
 Allowed transitions:
 
 ```text
@@ -118,6 +132,9 @@ The tests cover:
 - Status filters, case-insensitive search, literal SQL wildcard searches, and pagination
 - Every status transition, stale-version rejection, and persistence of valid updates
 - Availability of the OpenAPI specification
+- Rejection of coerced JSON types without creating or changing tasks
+- Two independent database transactions updating the same task version
+- State retention and write access across a file-backed database restart
 
 To run tests against a separate PostgreSQL database, supply `TEST_DATABASE_URL`, `TEST_DATABASE_USER`, and `TEST_DATABASE_PASSWORD`. Use a dedicated disposable database: the integration tests delete tasks between cases.
 

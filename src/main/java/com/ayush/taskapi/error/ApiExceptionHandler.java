@@ -3,6 +3,8 @@ package com.ayush.taskapi.error;
 import com.ayush.taskapi.task.*;
 import jakarta.validation.ConstraintViolationException;
 import java.util.TreeMap;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.*;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -11,6 +13,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 @RestControllerAdvice
+@Order(Ordered.HIGHEST_PRECEDENCE)
 public class ApiExceptionHandler {
     @ExceptionHandler(TaskNotFoundException.class)
     public ProblemDetail notFound(TaskNotFoundException error) {

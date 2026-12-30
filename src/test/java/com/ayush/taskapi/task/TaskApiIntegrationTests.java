@@ -71,6 +71,56 @@ class TaskApiIntegrationTests {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = {"{\"title\":123}", "{\"title\":true}", "{\"title\":[]}",
+        "{\"title\":\"Valid\",\"description\":123}"})
+    void rejectsNonStringTextFields(String body) throws Exception {
+        mvc.perform(post("/api/tasks").contentType(MediaType.APPLICATION_JSON).content(body))
+            .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/tasks")).andExpect(jsonPath("$.totalElements").value(0));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{\"status\":0,\"version\":0}",
+        "{\"status\":\"IN_PROGRESS\",\"version\":0.9}",
+        "{\"status\":\"IN_PROGRESS\",\"version\":\"0\"}"})
+    void rejectsCoercedStatusOrVersion(String body) throws Exception {
+        Task task = seed("Validate JSON types");
+        mvc.perform(patch("/api/tasks/{id}/status", task.getId()).contentType(MediaType.APPLICATION_JSON)
+            .content(body)).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/tasks/{id}", task.getId()))
+            .andExpect(jsonPath("$.status").value("TODO"))
+            .andExpect(jsonPath("$.version").value(0));
+    }
+
+    @Test
+    void acceptsExactFieldLengthLimits() throws Exception {
+        mvc.perform(post("/api/tasks").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"title\":\"" + "x".repeat(200) + "\",\"description\":\"" + "y".repeat(2000) + "\"}"))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.title").value("x".repeat(200)))
+            .andExpect(jsonPath("$.description").value("y".repeat(2000)));
+    }
+
+    @Test
+    void repeatingCurrentStatusPreservesVersion() throws Exception {
+        Task task = seed("Repeat status");
+        mvc.perform(patch("/api/tasks/{id}/status", task.getId()).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"status\":\"TODO\",\"version\":0}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(0));
+    }
+
+    @Test
+    void methodAndMediaTypeErrorsUseProblemDetails() throws Exception {
+        mvc.perform(put("/api/tasks").contentType(MediaType.APPLICATION_JSON).content("{}"))
+            .andExpect(status().isMethodNotAllowed())
+            .andExpect(header().string("Allow", containsString("POST")))
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+        mvc.perform(post("/api/tasks").contentType(MediaType.TEXT_PLAIN).content("hello"))
+            .andExpect(status().isUnsupportedMediaType())
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {"{", "{\"title\":\"Valid\",\"unexpected\":true}"})
     void rejectsMalformedOrUnknownFields(String body) throws Exception {
         mvc.perform(post("/api/tasks").contentType(MediaType.APPLICATION_JSON).content(body))
